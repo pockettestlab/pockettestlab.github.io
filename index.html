@@ -15,7 +15,9 @@ main{max-width:860px;margin:0 auto;padding:20px}
 .card h2{margin-top:0;color:#0f2a43}
 button.unlock{background:#0e7c7b;color:#fff;border:0;border-radius:8px;padding:13px 20px;font-size:16px;font-weight:600;cursor:pointer}
 button.unlock:hover{background:#0a5f5e}
-.dl{display:inline-block;margin-top:12px;color:#0e7c7b;font-weight:600}
+.dl{display:none;margin-top:12px;color:#0e7c7b;font-weight:600}
+.dl.ready{display:inline-block}
+.hint{display:none;margin-top:10px;color:#8a5a00;font-size:14px}
 footer{text-align:center;color:#5b7280;padding:24px;font-size:14px}
 </style>
 <script type="text/javascript">
@@ -35,26 +37,116 @@ footer{text-align:center;color:#5b7280;padding:24px;font-size:14px}
 <h2>Free Creator Hook Vault: 50 Short-Form Video Hooks + 30-Day Calendar</h2>
 <p><strong>50 hooks that stop the scroll. One calendar that keeps you posting.</strong></p>
 <p>Free preview — hook #1: "Stop scrolling if you post every day and still get 200 views." Inside the full PDF: 50 hooks in 5 categories (curiosity, warnings, checklists, story/tests, contrarian), a 30-day posting calendar, 3 caption templates and a filming checklist.</p>
-<button class="unlock" onclick="xfLock(); return false;">Unlock the full Hook Vault — free</button>
-<br><a class="dl" href="creator-hook-vault.pdf">Download creator-hook-vault.pdf (after unlocking)</a>
+<button class="unlock" data-dl="dl-hook-vault">Unlock the full Hook Vault — free</button>
+<p class="hint" id="hint-hook-vault">The unlock window did not load. If you use an ad blocker, allow this page and tap Unlock again.</p>
+<br><a class="dl" id="dl-hook-vault" data-file="creator-hook-vault.pdf" rel="nofollow">Download creator-hook-vault.pdf</a>
 </section>
 
 <section class="card" id="side-income-tracker-pack">
 <h2>Free Side-Income &amp; Budget Tracker Pack (Printable)</h2>
 <p><strong>Track every dollar and every minute. Know your real $/hour.</strong></p>
 <p>Free preview — check #1 before downloading any rewards app: the cash-out minimum. Inside the full PDF: monthly tracker, cash-out rules card, weekly budget snapshot and the 7 checks before downloading anything.</p>
-<button class="unlock" onclick="xfLock(); return false;">Unlock the Tracker Pack — free</button>
-<br><a class="dl" href="side-income-tracker-pack.pdf">Download side-income-tracker-pack.pdf (after unlocking)</a>
+<button class="unlock" data-dl="dl-tracker-pack">Unlock the Tracker Pack — free</button>
+<p class="hint" id="hint-tracker-pack">The unlock window did not load. If you use an ad blocker, allow this page and tap Unlock again.</p>
+<br><a class="dl" id="dl-tracker-pack" data-file="side-income-tracker-pack.pdf" rel="nofollow">Download side-income-tracker-pack.pdf</a>
 </section>
 
 <section class="card" id="cashout-cheat-sheet">
 <h2>KashKick vs Freecash vs Reco: Cash-Out Minimums, Fees &amp; ID Checks</h2>
 <p><strong>Read the cash-out rules before you download.</strong></p>
 <p>Free preview — the biggest catch is rarely the payout rate; it is the cash-out minimum plus the ID check. Inside the full PDF: the comparison table, honest framing and a pre-download checklist. Checked Dec 2026, no earnings promised.</p>
-<button class="unlock" onclick="xfLock(); return false;">Unlock the Cheat Sheet — free</button>
-<br><a class="dl" href="cashout-cheat-sheet.pdf">Download cashout-cheat-sheet.pdf (after unlocking)</a>
+<button class="unlock" data-dl="dl-cheat-sheet">Unlock the Cheat Sheet — free</button>
+<p class="hint" id="hint-cheat-sheet">The unlock window did not load. If you use an ad blocker, allow this page and tap Unlock again.</p>
+<br><a class="dl" id="dl-cheat-sheet" data-file="cashout-cheat-sheet.pdf" rel="nofollow">Download cashout-cheat-sheet.pdf</a>
 </section>
 </main>
 <footer>Pocket Test Lab — fine print first. Affiliate links disclosed. No earnings promised.</footer>
+<script>
+(function () {
+  // Download links stay hidden (and href-less) until the locker overlay
+  // has appeared and then closed, which is how AdBlueMedia's
+  // "Close Locker" on-offer-complete action presents on this page.
+  var pending = null;      // download anchor id awaiting unlock
+  var overlaySeen = false; // locker overlay observed since the click
+  var absentChecks = 0;    // consecutive checks with no overlay
+  var baseline = new Set();
+  var timer = null;
+  var hintTimer = null;
+
+  function reveal(id) {
+    var a = document.getElementById(id);
+    if (!a) return;
+    a.href = a.getAttribute('data-file');
+    a.classList.add('ready');
+    try { sessionStorage.setItem('ptl-unlocked-' + id, '1'); } catch (e) {}
+  }
+
+  // Restore a download this browser session already unlocked, so a
+  // visitor who completed an offer can still get their file.
+  document.querySelectorAll('a.dl').forEach(function (a) {
+    try {
+      if (sessionStorage.getItem('ptl-unlocked-' + a.id) === '1') reveal(a.id);
+    } catch (e) {}
+  });
+
+  function largeFixedLayers() {
+    // Visible fixed/absolute layers covering most of the viewport.
+    // The locker overlay is one; nothing on this page is, before a click.
+    var found = [];
+    var nodes = document.querySelectorAll('body *');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var s = window.getComputedStyle(el);
+      if (s.display === 'none' || s.visibility === 'hidden') continue;
+      if (s.position !== 'fixed' && s.position !== 'absolute') continue;
+      var r = el.getBoundingClientRect();
+      if (r.width > window.innerWidth * 0.5 && r.height > window.innerHeight * 0.3) found.push(el);
+    }
+    return found;
+  }
+
+  function overlayPresent() {
+    // A large layer that was not already one at click time. This covers
+    // both an overlay appended on click and one pre-rendered hidden.
+    return largeFixedLayers().some(function (el) { return !baseline.has(el); });
+  }
+
+  function stopWatching() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+    pending = null; overlaySeen = false; absentChecks = 0;
+  }
+
+  function watch() {
+    if (overlayPresent()) { overlaySeen = true; absentChecks = 0; return; }
+    if (!overlaySeen) return;
+    absentChecks++;
+    if (absentChecks >= 2 && pending) {
+      var id = pending;
+      stopWatching();
+      reveal(id);
+      var a = document.getElementById(id);
+      if (a) a.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  document.querySelectorAll('button.unlock').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      pending = btn.getAttribute('data-dl');
+      overlaySeen = false; absentChecks = 0;
+      baseline = new Set(largeFixedLayers());
+      var hint = document.getElementById('hint-' + pending.replace('dl-', ''));
+      if (hint) hint.style.display = 'none';
+      if (typeof xfLock === 'function') xfLock();
+      if (timer) clearInterval(timer);
+      timer = setInterval(watch, 700);
+      if (hintTimer) clearTimeout(hintTimer);
+      hintTimer = setTimeout(function () {
+        if (!overlaySeen && hint) hint.style.display = 'block';
+      }, 20000);
+    });
+  });
+})();
+</script>
 </body>
 </html>
